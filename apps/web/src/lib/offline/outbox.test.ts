@@ -1,7 +1,7 @@
 import "fake-indexeddb/auto";
 import type { CreateMovement } from "@ahorra/domain";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { RumboOfflineDatabase } from "./database";
+import { pendingOperationCount, RumboOfflineDatabase } from "./database";
 import {
   flushOutbox,
   isPendingMovement,
@@ -124,5 +124,49 @@ describe("flushOutbox", () => {
     await flushOutbox(USER, "token", database);
 
     expect(bodies).toEqual(["Primero", "Segundo"]);
+  });
+});
+
+/**
+ * El tope de peticiones de la API devuelve 429, que es 4xx pero significa lo
+ * contrario que los demas: "vuelve en un momento", no "este dato no sirve".
+ *
+ * Tratarlo como rechazo definitivo pierde el gasto: la entrada queda FAILED,
+ * nadie la reintenta, el aviso de cerrar sesion solo cuenta las PENDING y al
+ * salir se borra la base local. El dinero que la persona anoto se va en
+ * silencio, que es justo lo que la cola existe para evitar.
+ */
+describe("cuando la API pide esperar", () => {
+  it("un 429 no da el movimiento por perdido", async () => {
+    await queueMovement(USER, movement(), database);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 429 }));
+
+    const result = await flushOutbox(USER, "token", database);
+
+    expect(result.failed).toBe(0);
+    expect(await pendingCount(USER, database)).toBe(1);
+  });
+
+  it("y corta el recorrido en vez de gastar el resto de la cola contra el tope", async () => {
+    await queueMovement(USER, movement({ description: "Uno" }), database);
+    await queueMovement(USER, movement({ description: "Dos" }), database);
+    await queueMovement(USER, movement({ description: "Tres" }), database);
+    const fetchMock = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response(null, { status: 429 }));
+
+    await flushOutbox(USER, "token", database);
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(await pendingCount(USER, database)).toBe(3);
+  });
+
+  it("un movimiento fallado sigue contando como algo sin enviar", async () => {
+    // Si no cuenta, el aviso antes de cerrar sesion calla y se borra igual.
+    await queueMovement(USER, movement(), database);
+    vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 400 }));
+    await flushOutbox(USER, "token", database);
+
+    expect(await pendingOperationCount(USER, database)).toBe(1);
   });
 });

@@ -569,7 +569,13 @@ export interface MonthBalance {
 export function calculateMonthBalance(
   movements: Movement[],
   month: string,
-  today: string
+  today: string,
+  /**
+   * Con cuanto dinero se entra al mes. Cero describe el flujo del mes; el
+   * saldo de verdad es lo que hace falta para afirmar si alcanza o no, que es
+   * lo que dice la pantalla de Inicio.
+   */
+  openingCents = 0
 ): MonthBalance {
   const [year, monthNumber] = month.split("-").map(Number);
   const daysInMonth = new Date(Date.UTC(year!, monthNumber!, 0)).getUTCDate();
@@ -589,7 +595,7 @@ export function calculateMonthBalance(
     deltas[day] = (deltas[day] ?? 0) + signed;
   }
 
-  let cumulative = 0;
+  let cumulative = openingCents;
   const points: DailyBalancePoint[] = [];
   for (let day = 1; day <= daysInMonth; day++) {
     cumulative += deltas[day] ?? 0;
@@ -645,7 +651,9 @@ export function monthVerdict(balance: MonthBalance, month: string): MonthVerdict
   const daysInMonth = new Date(Date.UTC(year!, monthNumber!, 0)).getUTCDate();
   const daysLeft = Math.max(0, daysInMonth - balance.lastRegisteredDay);
 
-  const firstShortDay = balance.negativeDays[0];
+  // Solo cuentan los dias que quedan por venir: avisar de un bajon del dia 2
+  // que ya se sobrevivio no sirve de nada, y callar el del 27 es peor.
+  const firstShortDay = balance.negativeDays.find((day) => day > balance.lastRegisteredDay);
   if (balance.endCents < 0) {
     return { kind: "short", amountCents: Math.abs(balance.endCents), daysLeft, firstShortDay };
   }

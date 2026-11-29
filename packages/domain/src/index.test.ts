@@ -641,9 +641,9 @@ describe("monthVerdict", () => {
 
   it("avisa del dia en que te quedas corto, aunque el mes cierre bien", () => {
     // Lo peor que puede hacer una app de dinero es decir "vas bien" cuando el
-    // dia 20 te quedas sin nada y el sueldo entra el 25.
+    // dia 26 te quedas sin nada y el sueldo entra el 28.
     const balance = calculateMonthBalance(
-      [ingreso(1, 10_000_00), gasto(20, 12_000_00), ingreso(25, 30_000_00)],
+      [ingreso(1, 10_000_00), gasto(26, 12_000_00), ingreso(28, 30_000_00)],
       month,
       "2026-11-24"
     );
@@ -651,7 +651,7 @@ describe("monthVerdict", () => {
     const verdict = monthVerdict(balance, month);
 
     expect(verdict.kind).toBe("tight");
-    expect(verdict.firstShortDay).toBe(20);
+    expect(verdict.firstShortDay).toBe(26);
   });
 
   it("dice cuanto falta cuando no llegas", () => {
@@ -673,5 +673,74 @@ describe("monthVerdict", () => {
     const verdict = monthVerdict(balance, month);
 
     expect(verdict.daysLeft).toBe(0);
+  });
+});
+
+/**
+ * El veredicto habla de dinero, no de flujo.
+ *
+ * `calculateMonthBalance` arrancaba el acumulado en cero: eso describe el mes,
+ * no lo que hay en el bolsillo. Con un alquiler el dia 1 y la quincena el 15
+ * —el patron de pago mas comun del pais— el acumulado se hunde en negativo el
+ * dia 1 y la pantalla avisaba de que no alcanza aunque hubiera cien mil pesos
+ * en el banco. Un aviso que suena todos los meses deja de ser un aviso.
+ */
+describe("monthVerdict con el saldo de verdad", () => {
+  const month = "2026-11";
+  const mov = (day: number, type: "INCOME" | "EXPENSE", cents: number): Movement => ({
+    id: `${type}-${day}`,
+    spaceId: "personal",
+    type,
+    status: day <= 24 ? "REGISTERED" : "SCHEDULED",
+    amountCents: cents,
+    effectiveDate: `${month}-${String(day).padStart(2, "0")}`,
+    description: "x",
+    category: "Alimentacion",
+    createdAt: `${month}-01T12:00:00.000Z`
+  });
+
+  it("no avisa cuando el gasto que viene cabe en el saldo que hay", () => {
+    // El alquiler del 27 hunde el flujo del mes, pero no el bolsillo de quien
+    // tiene cien mil pesos. Sin el saldo de entrada, la pantalla avisaba igual.
+    const movimientos = [mov(27, "EXPENSE", 20_000_00), mov(28, "INCOME", 64_000_00)];
+
+    const sinSaldo = monthVerdict(calculateMonthBalance(movimientos, month, "2026-11-24"), month);
+    const conSaldo = monthVerdict(
+      calculateMonthBalance(movimientos, month, "2026-11-24", 100_000_00),
+      month
+    );
+
+    expect(sinSaldo.kind).toBe("tight");
+    expect(sinSaldo.firstShortDay).toBe(27);
+    expect(conSaldo.kind).toBe("ok");
+  });
+
+  it("avisa del dia que viene, no de uno que ya se sobrevivio", () => {
+    // Un bajon del dia 2 ya pasado no sirve de aviso; el gasto grande del 27
+    // si, y era justo el que se callaba.
+    const movimientos = [
+      mov(2, "EXPENSE", 5_000_00),
+      mov(3, "INCOME", 20_000_00),
+      mov(27, "EXPENSE", 30_000_00)
+    ];
+
+    const verdict = monthVerdict(
+      calculateMonthBalance(movimientos, month, "2026-11-24", 1_000_00),
+      month
+    );
+
+    expect(verdict.firstShortDay).toBe(27);
+  });
+
+  it("y no avisa si lo unico negativo ya quedo atras", () => {
+    const movimientos = [mov(2, "EXPENSE", 5_000_00), mov(3, "INCOME", 50_000_00)];
+
+    const verdict = monthVerdict(
+      calculateMonthBalance(movimientos, month, "2026-11-24", 1_000_00),
+      month
+    );
+
+    expect(verdict.kind).toBe("ok");
+    expect(verdict.firstShortDay).toBeUndefined();
   });
 });

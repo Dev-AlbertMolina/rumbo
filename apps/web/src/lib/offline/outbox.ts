@@ -171,6 +171,14 @@ export async function flushOutbox(
         continue;
       }
 
+      // 429 y 408 son 4xx que significan lo contrario que los demas: "vuelve
+      // en un momento", no "este dato no sirve". Darlos por rechazo
+      // definitivo pierde el gasto que la persona anoto.
+      if (response.status === 429 || response.status === 408) {
+        await database.outbox.update(entry.id, { attempts: entry.attempts + 1 });
+        break;
+      }
+
       if (response.status >= 400 && response.status < 500) {
         await database.outbox.update(entry.id, {
           status: "FAILED",

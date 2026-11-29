@@ -66,13 +66,14 @@ describe("la respuesta del mes", () => {
     const { container } = renderAnswer(
       [
         movement(1, "INCOME", 10_000_00),
-        movement(20, "EXPENSE", 12_000_00),
-        movement(26, "INCOME", 30_000_00)
+        movement(26, "EXPENSE", 12_000_00),
+        movement(28, "INCOME", 30_000_00)
       ],
       -2_000_00
     );
 
-    expect(container.textContent).toMatch(/día 20/i);
+    // El aviso mira hacia delante: un bajon ya sobrevivido no es un aviso.
+    expect(container.textContent).toMatch(/día 26/i);
   });
 
   it("dice cuanto falta cuando no llegas", () => {

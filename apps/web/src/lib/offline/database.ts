@@ -79,9 +79,18 @@ export async function clearOfflineUserData(
   );
 }
 
+/**
+ * Lo que aun no ha llegado al servidor, contando lo fallado.
+ *
+ * Una entrada FAILED sigue siendo un gasto que la persona anoto y que se va a
+ * perder al cerrar sesion: si no se cuenta, el aviso calla justo cuando mas
+ * falta hace.
+ */
 export async function pendingOperationCount(
   userId: string,
   database = offlineDatabase
 ): Promise<number> {
-  return database.outbox.where("[userId+status]").equals([userId, "PENDING"]).count();
+  const pending = await database.outbox.where("[userId+status]").equals([userId, "PENDING"]).count();
+  const failed = await database.outbox.where("[userId+status]").equals([userId, "FAILED"]).count();
+  return pending + failed;
 }
