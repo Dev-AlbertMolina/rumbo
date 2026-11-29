@@ -124,7 +124,7 @@ describe("la jerarquia del color", () => {
     // Elegido mirando las tres dosis: en una pantalla de dinero el color no
     // puede pesar mas que las cifras. El morado va en el icono, el borde y la
     // etiqueta; el fondo se queda como el del resto.
-    const comoFondo = css.match(/background:s*var(--pending[a-z-]*)/g) ?? [];
+    const comoFondo = css.match(/background:\s*var\(--pending[a-z-]*\)/g) ?? [];
     expect(comoFondo, "el morado usado como superficie").toEqual([]);
   });
 

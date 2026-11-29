@@ -202,7 +202,7 @@ export default function App() {
                         {loading && !stale ? (
                           <>
                             <p className="eyebrow">Disponible después de ahorro</p>
-                            <h1 id="available-title">
+                            <h1 id="available-title" className="month-answer-question">
                               <span
                                 className="skeleton skeleton-hero-number"
                                 aria-label="Calculando"
@@ -215,6 +215,7 @@ export default function App() {
                             today={today()}
                             movements={movements}
                             availableCents={animatedAvailable}
+                            balanceCents={balance.freeCents}
                           />
                         )}
                         {(!loading || stale) && (

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildApp } from "./app.js";
 import type { FinancePersistence, UserFinanceRepository } from "./persistence.js";
 import type { AuthVerifier } from "./auth/supabase-verifier.js";
+import { RateBuckets, rateLimitKey } from "./limits.js";
 
 /**
  * Un tope de peticiones por sesion.
@@ -97,5 +98,68 @@ describe("los origenes permitidos", () => {
     const app = buildApp(persistence(), { authVerifier, production: true });
 
     expect(await allowedFrom(app, "capacitor://localhost")).toBe(true);
+  });
+});
+
+/**
+ * Lo que el revisor desmonto del tope, y que es peor que no tener tope:
+ *
+ * - La clave era el token entero, asi que basta cambiarlo en cada peticion
+ *   para tener un cubo nuevo cada vez, y cada token deja una cadena de mil
+ *   bytes en el mapa. El limitador se convierte en el ataque.
+ * - Sin token la clave es la IP, que en Vercel es la del proxy: la misma para
+ *   todo el mundo. Un atacante dejaba sin preflight a la app del telefono.
+ * - El 429 salia sin cabeceras CORS, asi que la app nativa no lo leia como un
+ *   429 sino como "no hay servidor".
+ */
+describe("el tope por dentro", () => {
+  it("no se esquiva cambiando el token en cada peticion", async () => {
+    const app = buildApp(persistence(), { authVerifier, rateLimit: { max: 3, timeWindow: 1000 } });
+
+    let limited = false;
+    for (let i = 0; i < 10; i++) {
+      const response = await app.inject({
+        method: "GET",
+        url: "/api/health",
+        headers: { authorization: `Bearer token-distinto-${i}` }
+      });
+      if (response.statusCode === 429) limited = true;
+    }
+
+    expect(limited, "diez tokens distintos y ningun tope").toBe(true);
+  });
+
+  it("no guarda el token entero como clave", () => {
+    const token = "Bearer " + "x".repeat(900);
+
+    expect(rateLimitKey(token, "1.2.3.4")).toBe("ip:1.2.3.4");
+    // Sin direccion, un resumen corto en vez del token entero.
+    const sinIp = rateLimitKey(token, undefined);
+    expect(sinIp).not.toContain("xxxxxxxxxx");
+    expect(sinIp.length).toBeLessThan(24);
+  });
+
+  it("el mapa de cubos no crece sin fin", () => {
+    // Antes el barrido solo borraba lo vencido: con todo vivo no borraba nada
+    // y el mapa crecia mientras se recorria entero en cada peticion.
+    const buckets = new RateBuckets(10, 60_000, 50);
+
+    for (let i = 0; i < 500; i++) buckets.hit("clave-" + i, Date.now());
+
+    expect(buckets.size).toBeLessThanOrEqual(51);
+  });
+
+  it("el 429 llega con sus cabeceras CORS, no como un servidor caido", async () => {
+    const app = buildApp(persistence(), {
+      authVerifier,
+      production: false,
+      rateLimit: { max: 1, timeWindow: 1000 }
+    });
+    const origin = "http://localhost:5173";
+    await app.inject({ method: "GET", url: "/api/health", headers: { origin } });
+    const response = await app.inject({ method: "GET", url: "/api/health", headers: { origin } });
+
+    expect(response.statusCode).toBe(429);
+    expect(response.headers["access-control-allow-origin"]).toBe(origin);
   });
 });

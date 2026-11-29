@@ -590,6 +590,7 @@ export function MonthAnswerPreview() {
             movimiento(Math.min(28, hoy + 4), "INCOME", 32_000_00, "Quincena")
           ]}
           availableCents={2_500_00}
+          balanceCents={2_500_00}
         />
       </div>
     </div>

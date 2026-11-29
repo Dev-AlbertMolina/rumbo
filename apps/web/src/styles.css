@@ -131,6 +131,8 @@ p {
 h1,
 h2 {
   font-family: var(--font-display);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .skip-link {
   position: fixed;
@@ -181,6 +183,8 @@ h2 {
   color: var(--ink);
   letter-spacing: -0.3px;
   animation: fadeInUp 0.3s var(--ease-out) backwards 0.05s;
+  line-height: 1.15;
+  font-weight: 600;
 }
 @keyframes logoIn {
   from {
@@ -429,6 +433,8 @@ h2 {
   font-family: var(--font-display);
   font-size: var(--text-xl);
   color: var(--ink);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .topbar-brand span {
   display: grid;
@@ -786,10 +792,11 @@ h2 {
 .hero .eyebrow {
   color: var(--on-primary-soft);
 }
-.hero h1 {
-  margin: 0 0 8px;
-  font-size: clamp(38px, 5vw, 58px);
-  line-height: 1;
+/* La cifra del hero ya no es un h1 —el titulo es la pregunta—, asi que su
+   tamano vive en .month-answer-amount. Aqui solo queda el esqueleto de
+   carga, que si usa un h1 mientras no hay datos. */
+.hero h1.month-answer-question {
+  margin: 0 0 6px;
 }
 .skeleton {
   display: inline-block;
@@ -842,6 +849,7 @@ h2 {
   color: var(--muted);
   line-height: 1.5;
 }
+.hero h1 .skeleton-hero-number,
 .skeleton-hero-number {
   width: 220px;
   height: 0.85em;
@@ -1090,6 +1098,8 @@ h2 {
 .release-heading strong {
   font-family: var(--font-display);
   font-size: var(--text-xl);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .release-summary {
   color: var(--muted);
@@ -1145,11 +1155,15 @@ h2 {
   margin: 0 0 6px;
   font-family: var(--font-display);
   font-size: var(--text-xl);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .release-entry h3 {
   margin: 0 0 8px;
   font-family: var(--font-display);
   font-size: var(--text-lg);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .release-entry p {
   margin: 0;
@@ -1313,6 +1327,8 @@ h2 {
   font-family: var(--font-display);
   font-size: var(--text-xl);
   font-variant-numeric: tabular-nums;
+  line-height: 1.15;
+  font-weight: 600;
 }
 .debts-overview-label {
   display: flex;
@@ -1546,6 +1562,7 @@ h2 {
   font-size: var(--text-lg);
   line-height: 1.25;
   text-wrap: balance;
+  font-weight: 600;
 }
 .debt-counterparty {
   margin: 4px 0 0;
@@ -1568,6 +1585,7 @@ h2 {
   font-size: var(--text-2xl);
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+  font-weight: 600;
 }
 .debt-bar {
   height: 6px;
@@ -1685,6 +1703,7 @@ h2 {
   font-family: var(--font-display);
   font-size: var(--text-3xl);
   line-height: 1.1;
+  font-weight: 600;
 }
 .balance-icon {
   display: grid;
@@ -1730,6 +1749,8 @@ h2 {
   margin: 6px 0 0;
   font-family: var(--font-display);
   font-size: var(--text-2xl);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .settings-hint {
   margin: 10px 0 0;
@@ -1789,6 +1810,7 @@ h2 {
   font-family: var(--font-display);
   font-size: var(--text-xl);
   line-height: 1.2;
+  font-weight: 600;
 }
 .recurrences-summary {
   color: var(--muted);
@@ -2287,6 +2309,8 @@ h2 {
   font-family: var(--font-display);
   font-size: var(--text-4xl);
   transform: rotate(-3deg);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .empty-illustration i {
   position: absolute;
@@ -3333,6 +3357,8 @@ h2 {
 .contribution-history h3 {
   margin: 0 0 10px;
   font-family: var(--font-display);
+  line-height: 1.15;
+  font-weight: 600;
 }
 .contribution-history > p {
   color: var(--muted);
@@ -3866,7 +3892,7 @@ h2 {
     padding: 26px 20px;
     border-radius: 16px 16px 5px 16px;
   }
-  .hero h1 {
+  .month-answer-amount {
     font-size: 38px;
   }
   .hero-stats {
@@ -4192,9 +4218,11 @@ h2 {
   font-weight: 500;
   font-size: var(--text-lg);
   color: var(--on-primary-soft);
+  line-height: 1.15;
 }
 .month-answer-amount {
   margin: 0 0 10px;
+  font-weight: 700;
   font-size: clamp(38px, 5vw, 58px);
   line-height: 1;
 }

@@ -17,6 +17,7 @@ import {
 } from "@ahorra/domain/schemas";
 import cors from "@fastify/cors";
 import Fastify, { type FastifyRequest } from "fastify";
+import { RateBuckets, rateLimitKey } from "./limits.js";
 import {
   bearerToken,
   type AuthenticatedUser,
@@ -68,7 +69,10 @@ async function databaseAlive(
 }
 
 export function buildApp(persistence: FinancePersistence, options: BuildAppOptions = {}) {
-  const app = Fastify({ logger: false });
+  // trustProxy: en Vercel la conexion viene del proxy de la plataforma, asi
+  // que sin esto request.ip es la misma direccion para todo el mundo y el
+  // cubo anonimo se comparte entre atacante y usuarios.
+  const app = Fastify({ logger: false, trustProxy: true });
   const authenticatedUsers = new WeakMap<FastifyRequest, AuthenticatedUser>();
 
   // Origenes de la app nativa (Capacitor): Android sirve el bundle desde
@@ -103,33 +107,24 @@ export function buildApp(persistence: FinancePersistence, options: BuildAppOptio
    * antes de verificar; dos pestanas de la misma persona comparten cubo, que
    * es justo lo que se quiere.
    */
-  const buckets = new Map<string, { count: number; resetAt: number }>();
-  const maxRequests = options.rateLimit?.max ?? 200;
-  const windowMs = options.rateLimit?.timeWindow ?? 60_000;
+  const buckets = new RateBuckets(
+    options.rateLimit?.max ?? 200,
+    options.rateLimit?.timeWindow ?? 60_000
+  );
 
   app.addHook("onRequest", async (request, reply) => {
-    const key = request.headers.authorization ?? request.ip;
-    const now = Date.now();
-    const bucket = buckets.get(key);
+    // La clave es un resumen del token, no el token: ni se guarda entero ni
+    // se estrena cubo cambiandolo. Sin sesion manda la direccion, que con
+    // trustProxy sale de x-forwarded-for y no del proxy de la plataforma.
+    const retryAfter = buckets.hit(
+      rateLimitKey(request.headers.authorization, request.ip),
+      Date.now()
+    );
+    if (retryAfter === null) return;
 
-    if (!bucket || bucket.resetAt <= now) {
-      buckets.set(key, { count: 1, resetAt: now + windowMs });
-      // Que el mapa no crezca sin fin en una instancia de vida larga.
-      if (buckets.size > 5_000) {
-        for (const [otherKey, other] of buckets) if (other.resetAt <= now) buckets.delete(otherKey);
-      }
-      return;
-    }
-
-    bucket.count += 1;
-    if (bucket.count > maxRequests) {
-      return reply
-        .code(429)
-        .header("Retry-After", Math.ceil((bucket.resetAt - now) / 1000))
-        .send({
-          message: "Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo."
-        });
-    }
+    return reply.code(429).header("Retry-After", retryAfter).send({
+      message: "Demasiadas peticiones seguidas. Espera un momento y vuelve a intentarlo."
+    });
   });
 
   app.addHook("preHandler", async (request, reply) => {

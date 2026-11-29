@@ -127,7 +127,9 @@ describe("el foco del teclado", () => {
  */
 describe("la pantalla de Inicio", () => {
   function fontSize(selector: string): number {
-    const block = css.match(new RegExp(`${selector}\\s*\\{[^}]*\\}`))?.[0] ?? "";
+    // Anclado a principio de linea: si no, `.hero h1.month-answer-question`
+    // se cuela y se mide una regla que no es la que fija el tamano.
+    const block = css.match(new RegExp(`^${selector}\\s*\\{[^}]*\\}`, "m"))?.[0] ?? "";
     let declared = block.match(/font-size:\s*([^;]+);/)?.[1] ?? "";
     // Un tamano puede venir por token: se resuelve contra :root.
     const tokenName = declared.match(/var\((--[\w-]+)\)/)?.[1];

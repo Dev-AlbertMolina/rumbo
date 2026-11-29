@@ -43,3 +43,42 @@ describe("la tipografia", () => {
     expect(token).toMatch(/Georgia|serif/);
   });
 });
+
+/**
+ * El salto al llegar la fuente.
+ *
+ * Newsreader declara interlineado normal de 1.000 em y Georgia 1.136: un
+ * titular sin `line-height` propio se encoge cuando la fuente llega y empuja
+ * hacia arriba lo que tiene debajo. Con la cifra del mes justo debajo, eso es
+ * el contenido moviendose delante de los ojos.
+ */
+describe("los titulares no saltan al llegar la fuente", () => {
+  const css = read("styles.css");
+
+  /** Reglas que usan la fuente de titulares, con su cuerpo. */
+  const conDisplay = (css.match(/[^}]*\{[^}]*font-family:\s*var\(--font-display\)[^}]*\}/g) ?? []).map(
+    (block) => block.trim()
+  );
+
+  it("hay titulares que mirar", () => {
+    expect(conDisplay.length).toBeGreaterThan(3);
+  });
+
+  it("cada uno fija su interlineado", () => {
+    const sinAltura = conDisplay
+      .filter((block) => !/line-height:/.test(block))
+      .map((block) => block.split("{")[0]!.trim());
+
+    expect(sinAltura, "titulares sin line-height propio").toEqual([]);
+  });
+
+  it("y su peso, para que no cambie de Georgia a Newsreader", () => {
+    // Georgia Bold es 700 por defecto en un h1; Newsreader solo trae el 600
+    // cargado, y con font-synthesis: none el ancho cambia de golpe.
+    const sinPeso = conDisplay
+      .filter((block) => !/font-weight:/.test(block))
+      .map((block) => block.split("{")[0]!.trim());
+
+    expect(sinPeso, "titulares sin font-weight propio").toEqual([]);
+  });
+});
